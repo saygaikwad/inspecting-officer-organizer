@@ -146,10 +146,12 @@ df.columns = (
 
 
 # =========================================================
-# COLUMN NAMES
+# MASTER EXCEL COLUMN NAMES
 # =========================================================
 
-NAME_COL = "Name of Center Coordinator"
+# Original column name in uploaded Master Excel
+
+NAME_COL = "Name of Inspecting Officer"
 
 GROUP_COL = "GROUP 'A' & 'B'"
 STATUS_COL = "status"
@@ -157,6 +159,13 @@ BANK_COL = "Name of Bank & Branch"
 ACC_COL = "Account No"
 IFSC_COL = "IFSC CODE"
 CITY_COL = "CITY"
+
+
+# =========================================================
+# FINAL OUTPUT NAME
+# =========================================================
+
+OUTPUT_NAME_COL = "Name of Center Coordinator"
 
 
 # =========================================================
@@ -637,9 +646,7 @@ if selected_officers:
             f"👤 {officer} | Group {group} | {display_status}"
         ):
 
-            # ---------------------------------------------
             # DISTANCE
-            # ---------------------------------------------
 
             distance = st.number_input(
                 "Distance from HQ (KM)",
@@ -649,9 +656,7 @@ if selected_officers:
                 key=f"dist_{selected_city}_{officer}"
             )
 
-            # ---------------------------------------------
             # FULL SHIFT DAYS
-            # ---------------------------------------------
 
             full_days = st.number_input(
                 "Full Shift Days",
@@ -661,9 +666,7 @@ if selected_officers:
                 key=f"full_{selected_city}_{officer}"
             )
 
-            # ---------------------------------------------
             # SINGLE SHIFT DAYS
-            # ---------------------------------------------
 
             single_days = st.number_input(
                 "Single Shift Days",
@@ -673,47 +676,37 @@ if selected_officers:
                 key=f"single_{selected_city}_{officer}"
             )
 
-            # ---------------------------------------------
             # ADD / UPDATE
-            # ---------------------------------------------
 
             if st.button(
                 "Add / Update",
                 key=f"add_{selected_city}_{officer}"
             ):
 
-                # -----------------------------------------
                 # REMOVE OLD ENTRY FOR SAME OFFICER
-                # -----------------------------------------
 
                 st.session_state.assignments = [
                     a
                     for a in st.session_state.assignments
                     if not (
-                        a["Name of Inspecting Officer"] == officer
+                        a[OUTPUT_NAME_COL] == officer
                         and a["City"] == selected_city
                     )
                 ]
 
-                # -----------------------------------------
                 # DISTANCE ALLOWANCE
-                # -----------------------------------------
 
                 da = distance_allowance(
                     distance
                 )
 
-                # -----------------------------------------
                 # TOTAL DAYS
-                # -----------------------------------------
 
                 total_days = (
                     full_days + single_days
                 )
 
-                # -----------------------------------------
                 # REMUNERATION
-                # -----------------------------------------
 
                 remuneration_amount = remuneration(
                     group,
@@ -722,15 +715,13 @@ if selected_officers:
                     status
                 )
 
-                # -----------------------------------------
                 # ADD ASSIGNMENT
-                # -----------------------------------------
 
                 st.session_state.assignments.append({
 
                     "City": row[CITY_COL],
 
-                    "Name of Inspecting Officer": officer,
+                    OUTPUT_NAME_COL: officer,
 
                     "Group": group,
 
@@ -802,14 +793,13 @@ if st.session_state.assignments:
 
     # -----------------------------------------------------
     # COLUMN ORDER
-    # CITY BEFORE NAME OF INSPECTING OFFICER
     # -----------------------------------------------------
 
     summary = summary[
         [
             "Sl. No.",
             "City",
-            "Name of Inspecting Officer",
+            OUTPUT_NAME_COL,
             "Group",
             "Status",
             "Bank Name & Branch",
@@ -849,7 +839,7 @@ if st.session_state.assignments:
     )
 
     # -----------------------------------------------------
-    # DOWNLOAD FILENAME
+    # SAFE DOWNLOAD FILENAME
     # -----------------------------------------------------
 
     safe_exam_name = "".join(
