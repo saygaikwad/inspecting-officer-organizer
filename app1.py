@@ -149,7 +149,7 @@ df.columns = (
 # COLUMN NAMES
 # =========================================================
 
-NAME_COL = "Name of Inspecting Officer"
+NAME_COL = "Name of Center Coordinator"
 GROUP_COL = "GROUP 'A' & 'B'"
 STATUS_COL = "status"
 BANK_COL = "Name of Bank & Branch"
