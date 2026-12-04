@@ -1,7 +1,8 @@
+
 import streamlit as st
 import pandas as pd
 from io import BytesIO
-from openpyxl.styles import Border, Side, Font, Alignment
+from openpyxl.styles import Border, Side, Font, Alignment, PatternFill
 from openpyxl.utils import get_column_letter
 
 
@@ -73,37 +74,16 @@ st.markdown(
 
 
 # =========================================================
-# EXAMINATION OPTIONS
-# =========================================================
-
-EXAMS = [
-    "Combined Graduate Level Examination",
-    "Combined Higher Secondary Examination",
-    "Junior Engineer Examination",
-    "Selection Post Examination"
-]
-
-
-# =========================================================
-# SIDEBAR
+# SIDEBAR - CONTROL PANEL
 # =========================================================
 
 with st.sidebar:
 
     st.markdown("### 🛠 Control Panel")
 
-    selected_exam = st.selectbox(
-        "Examination",
-        EXAMS
-    )
-
-    exam_year = st.selectbox(
-        "Year",
-        range(2025, 2037)
-    )
-
     custom_exam_name = st.text_input(
-        "Custom Examination Name"
+        "Custom Examination Name",
+        placeholder="Enter examination name"
     )
 
     st.markdown("---")
@@ -132,7 +112,7 @@ if uploaded_file is None:
 final_exam_name = (
     custom_exam_name.strip()
     if custom_exam_name.strip()
-    else selected_exam
+    else "INSPECTING OFFICER DUTY SUMMARY"
 )
 
 
@@ -348,8 +328,7 @@ def distance_allowance(km):
 
 def create_bordered_excel(
     df,
-    exam_name,
-    exam_year
+    exam_name
 ):
 
     output = BytesIO()
@@ -383,9 +362,7 @@ def create_bordered_excel(
 
         title = ws.cell(1, 1)
 
-        title.value = (
-            f"{exam_name} - {exam_year}"
-        )
+        title.value = exam_name
 
         title.font = Font(
             size=14,
@@ -436,6 +413,30 @@ def create_bordered_excel(
                     )
 
         # -------------------------------------------------
+        # HEADER FORMATTING
+        # -------------------------------------------------
+
+        header_row = start_row + 1
+
+        for cell in ws[header_row]:
+
+            cell.font = Font(
+                bold=True,
+                color="FFFFFF"
+            )
+
+            cell.fill = PatternFill(
+                fill_type="solid",
+                fgColor="7B1E1E"
+            )
+
+            cell.alignment = Alignment(
+                horizontal="center",
+                vertical="center",
+                wrap_text=True
+            )
+
+        # -------------------------------------------------
         # COLUMN WIDTH
         # -------------------------------------------------
 
@@ -465,30 +466,8 @@ def create_bordered_excel(
             )
 
         # -------------------------------------------------
-        # HEADER FORMATTING
+        # FREEZE PANES
         # -------------------------------------------------
-
-        header_row = start_row + 1
-
-        for cell in ws[header_row]:
-
-            cell.font = Font(
-                bold=True,
-                color="FFFFFF"
-            )
-
-            cell.fill = __import__(
-                "openpyxl"
-            ).styles.PatternFill(
-                fill_type="solid",
-                fgColor="7B1E1E"
-            )
-
-            cell.alignment = Alignment(
-                horizontal="center",
-                vertical="center",
-                wrap_text=True
-            )
 
         ws.freeze_panes = "A5"
 
@@ -748,9 +727,9 @@ if selected_officers:
 
                 st.session_state.assignments.append({
 
-                    "Name of Inspecting Officer": officer,
-
                     "City": row[CITY_COL],
+
+                    "Name of Inspecting Officer": officer,
 
                     "Group": group,
 
@@ -822,13 +801,14 @@ if st.session_state.assignments:
 
     # -----------------------------------------------------
     # COLUMN ORDER
+    # CITY BEFORE NAME OF INSPECTING OFFICER
     # -----------------------------------------------------
 
     summary = summary[
         [
             "Sl. No.",
-            "Name of Inspecting Officer",
             "City",
+            "Name of Inspecting Officer",
             "Group",
             "Status",
             "Bank Name & Branch",
@@ -864,12 +844,11 @@ if st.session_state.assignments:
 
     excel_file = create_bordered_excel(
         summary,
-        final_exam_name,
-        exam_year
+        final_exam_name
     )
 
     # -----------------------------------------------------
-    # DOWNLOAD BUTTON
+    # DOWNLOAD FILENAME
     # -----------------------------------------------------
 
     safe_exam_name = "".join(
@@ -877,13 +856,19 @@ if st.session_state.assignments:
         for c in final_exam_name
     ).strip()
 
+    if not safe_exam_name:
+
+        safe_exam_name = "Inspecting_Officer"
+
+    # -----------------------------------------------------
+    # DOWNLOAD BUTTON
+    # -----------------------------------------------------
+
     st.download_button(
         "⬇ Download Final Summary (Excel)",
         data=excel_file,
         file_name=(
-            f"{safe_exam_name}_"
-            f"{exam_year}_"
-            f"Final_Summary.xlsx"
+            f"{safe_exam_name}_Final_Summary.xlsx"
         ),
         mime=(
             "application/vnd.openxmlformats-officedocument."
