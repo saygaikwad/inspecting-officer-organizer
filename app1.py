@@ -3,7 +3,6 @@ import streamlit as st
 import pandas as pd
 import re
 import io
-import os
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
@@ -41,10 +40,8 @@ def get_distance_allowance(distance):
 
     if distance <= 20:
         return 300
-
     elif distance <= 50:
         return 500
-
     else:
         return 750
 
@@ -56,13 +53,11 @@ def get_distance_allowance(distance):
 def clean_column_name(col):
 
     col = str(col)
-
     col = col.replace("\xa0", " ")
     col = col.replace("\ufeff", "")
     col = col.replace("\u200b", "")
     col = col.replace("\n", " ")
     col = col.replace("\r", " ")
-
     col = re.sub(r"\s+", " ", col)
 
     return col.strip().lower()
@@ -93,17 +88,17 @@ def normalize_group(value):
 
     value = str(value).strip().upper()
 
-    if "A" in value:
+    if value == "A" or "GROUP A" in value:
         return "A"
 
-    if "B" in value:
+    if value == "B" or "GROUP B" in value:
         return "B"
 
     return value
 
 
 # =========================================================
-# CALCULATE OFFICER PAYMENT
+# CALCULATE PAYMENT
 # =========================================================
 
 def calculate_payment(
@@ -167,9 +162,7 @@ def create_bordered_excel(summary, exam_name):
 
     total_columns = len(summary.columns)
 
-    # -----------------------------------------------------
     # TITLE
-    # -----------------------------------------------------
 
     ws.merge_cells(
         start_row=1,
@@ -200,9 +193,7 @@ def create_bordered_excel(summary, exam_name):
 
     ws.row_dimensions[1].height = 30
 
-    # -----------------------------------------------------
     # SUBTITLE
-    # -----------------------------------------------------
 
     ws.merge_cells(
         start_row=2,
@@ -227,9 +218,7 @@ def create_bordered_excel(summary, exam_name):
 
     ws.row_dimensions[2].height = 24
 
-    # -----------------------------------------------------
-    # TABLE HEADERS
-    # -----------------------------------------------------
+    # HEADERS
 
     header_row = 4
 
@@ -264,9 +253,7 @@ def create_bordered_excel(summary, exam_name):
 
     ws.row_dimensions[header_row].height = 35
 
-    # -----------------------------------------------------
-    # TABLE DATA
-    # -----------------------------------------------------
+    # DATA
 
     for row_num, row_data in enumerate(
         summary.itertuples(index=False, name=None),
@@ -299,9 +286,7 @@ def create_bordered_excel(summary, exam_name):
                 size=10
             )
 
-    # -----------------------------------------------------
     # BORDERS
-    # -----------------------------------------------------
 
     thin_border = Border(
         left=Side(style="thin", color="000000"),
@@ -320,9 +305,7 @@ def create_bordered_excel(summary, exam_name):
         for cell in row:
             cell.border = thin_border
 
-    # -----------------------------------------------------
     # COLUMN WIDTHS
-    # -----------------------------------------------------
 
     for col_num, column_name in enumerate(
         summary.columns,
@@ -351,20 +334,18 @@ def create_bordered_excel(summary, exam_name):
             get_column_letter(col_num)
         ].width = min(max(max_length + 3, 14), 35)
 
-    # -----------------------------------------------------
-    # FREEZE PANES AND FILTER
-    # -----------------------------------------------------
+    # FREEZE AND FILTER
 
     ws.freeze_panes = "A5"
 
     if len(summary) > 0:
+
         ws.auto_filter.ref = (
             f"A4:{get_column_letter(total_columns)}"
             f"{header_row + len(summary)}"
         )
 
     wb.save(output)
-
     output.seek(0)
 
     return output
@@ -379,7 +360,7 @@ if "assignments" not in st.session_state:
 
 
 # =========================================================
-# SIDEBAR - CONTROL PANEL
+# SIDEBAR
 # =========================================================
 
 st.sidebar.title("⚙️ Control Panel")
@@ -436,7 +417,7 @@ except Exception as e:
 
 
 # =========================================================
-# CLEAN MASTER EXCEL HEADINGS
+# CLEAN COLUMN HEADINGS
 # =========================================================
 
 df.columns = [
@@ -446,7 +427,7 @@ df.columns = [
 
 
 # =========================================================
-# MASTER EXCEL COLUMN MAPPING
+# COLUMN MAPPING
 # =========================================================
 
 NAME_COL = "name of inspecting officer"
@@ -483,10 +464,7 @@ if missing:
 
     st.error(f"Missing Columns: {missing}")
 
-    st.write(
-        "Available columns detected in your uploaded Excel:"
-    )
-
+    st.write("Available columns detected:")
     st.write(df.columns.tolist())
 
     st.stop()
@@ -498,13 +476,16 @@ if missing:
 
 for col in required_cols:
 
-    df[col] = df[col].fillna("").astype(str).str.strip()
-
+    df[col] = (
+        df[col]
+        .fillna("")
+        .astype(str)
+        .str.strip()
+    )
 
 df = df[
     df[NAME_COL].ne("")
 ].copy()
-
 
 if df.empty:
 
@@ -513,7 +494,7 @@ if df.empty:
 
 
 # =========================================================
-# CITY SELECTION
+# SELECT CITY
 # =========================================================
 
 st.divider()
@@ -531,7 +512,7 @@ selected_city = st.selectbox(
 
 
 # =========================================================
-# OFFICER SELECTION
+# SELECT OFFICERS
 # =========================================================
 
 city_df = df[
@@ -549,47 +530,73 @@ selected_officers = st.multiselect(
 
 
 # =========================================================
-# ASSIGNMENT DETAILS
+# INDIVIDUAL DUTY DETAILS FOR EACH OFFICER
 # =========================================================
 
-st.subheader("2. Enter Duty Details")
+st.divider()
 
-col1, col2, col3 = st.columns(3)
+st.subheader("2. Enter Individual Duty Details")
 
-with col1:
+officer_details = {}
 
-    distance = st.number_input(
-        "Distance from Headquarters (KM)",
-        min_value=0.0,
-        value=0.0,
-        step=1.0
+if selected_officers:
+
+    st.info(
+        "Enter separate distance and duty days for each selected officer."
     )
 
-with col2:
+    for index, officer_name in enumerate(selected_officers):
 
-    full_days = st.number_input(
-        "Full Shift Days",
-        min_value=0,
-        value=0,
-        step=1
-    )
+        with st.expander(
+            f"👤 {officer_name}",
+            expanded=True
+        ):
 
-with col3:
+            col1, col2, col3 = st.columns(3)
 
-    single_days = st.number_input(
-        "Single Shift Days",
-        min_value=0,
-        value=0,
-        step=1
-    )
+            with col1:
+
+                distance = st.number_input(
+                    "Distance from Headquarters (KM)",
+                    min_value=0.0,
+                    value=0.0,
+                    step=1.0,
+                    key=f"distance_{index}_{officer_name}"
+                )
+
+            with col2:
+
+                full_days = st.number_input(
+                    "Full Shift Days",
+                    min_value=0,
+                    value=0,
+                    step=1,
+                    key=f"full_{index}_{officer_name}"
+                )
+
+            with col3:
+
+                single_days = st.number_input(
+                    "Single Shift Days",
+                    min_value=0,
+                    value=0,
+                    step=1,
+                    key=f"single_{index}_{officer_name}"
+                )
+
+            officer_details[officer_name] = {
+                "distance": distance,
+                "full_days": int(full_days),
+                "single_days": int(single_days)
+            }
 
 
 # =========================================================
-# ADD ASSIGNMENTS
+# ADD / UPDATE ASSIGNMENTS
 # =========================================================
 
 if st.button(
-    "➕ Add Selected Officers",
+    "➕ Add / Update Selected Officers",
     type="primary",
     use_container_width=True
 ):
@@ -598,15 +605,25 @@ if st.button(
 
         st.warning("Please select at least one officer.")
 
-    elif full_days == 0 and single_days == 0:
-
-        st.warning("Please enter at least one duty day.")
-
     else:
 
         added_count = 0
 
         for officer_name in selected_officers:
+
+            details = officer_details[officer_name]
+
+            distance = details["distance"]
+            full_days = details["full_days"]
+            single_days = details["single_days"]
+
+            if full_days == 0 and single_days == 0:
+
+                st.warning(
+                    f"Please enter duty days for {officer_name}."
+                )
+
+                continue
 
             officer_row = city_df[
                 city_df[NAME_COL] == officer_name
@@ -625,9 +642,9 @@ if st.button(
                 payment = calculate_payment(
                     status,
                     group,
-                    int(full_days),
-                    int(single_days),
-                    float(distance)
+                    full_days,
+                    single_days,
+                    distance
                 )
 
             except ValueError as e:
@@ -647,12 +664,13 @@ if st.button(
                 "Account No": officer_row[ACC_COL],
                 "IFSC CODE": officer_row[IFSC_COL],
                 "Distance from HQ (KM)": distance,
-                "Full Shift Days": int(full_days),
-                "Single Shift Days": int(single_days),
+                "Full Shift Days": full_days,
+                "Single Shift Days": single_days,
                 **payment
             }
 
-            # Update existing officer assignment
+            # UPDATE EXISTING ASSIGNMENT
+
             existing_index = None
 
             for index, existing in enumerate(
@@ -708,9 +726,7 @@ if st.session_state.assignments:
         hide_index=True
     )
 
-    # -----------------------------------------------------
     # REMOVE ASSIGNMENT
-    # -----------------------------------------------------
 
     st.subheader("Manage Assignments")
 
@@ -750,7 +766,6 @@ if st.session_state.assignments:
 
         st.rerun()
 
-
 else:
 
     st.info("No officers have been assigned yet.")
@@ -770,10 +785,7 @@ if st.session_state.assignments:
         st.session_state.assignments
     )
 
-    # -----------------------------------------------------
-    # FINAL COLUMN ORDER
     # CITY BEFORE COORDINATOR NAME
-    # -----------------------------------------------------
 
     final_columns = [
         "City",
@@ -810,12 +822,9 @@ if st.session_state.assignments:
         hide_index=True
     )
 
-    # -----------------------------------------------------
-    # TOTAL PAYMENT
-    # -----------------------------------------------------
+    # TOTALS
 
     total_payment = final_df["Total Amount"].sum()
-
     total_officers = len(final_df)
 
     col1, col2 = st.columns(2)
@@ -834,9 +843,7 @@ if st.session_state.assignments:
             f"₹ {total_payment:,.2f}"
         )
 
-    # -----------------------------------------------------
-    # GENERATE EXCEL
-    # -----------------------------------------------------
+    # EXCEL DOWNLOAD
 
     final_exam_name = (
         custom_exam_name.strip()
@@ -856,6 +863,7 @@ if st.session_state.assignments:
     ).strip("_")
 
     if not safe_filename:
+
         safe_filename = "Inspecting_Officer_Duty_Summary"
 
     st.download_button(
